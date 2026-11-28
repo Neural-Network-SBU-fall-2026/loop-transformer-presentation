@@ -1,31 +1,37 @@
 {
   "name": "loop-transformer-presentation",
+  "version": "2.0.0",
   "private": true,
-  "version": "1.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc -b && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/deck.test.ts",
+    "build": "npm run typecheck && vite build && node scripts/package-web.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "pptx": "node scripts/generate-pptx.mjs",
-    "pdf": "npm run pptx && libreoffice --headless --convert-to pdf --outdir exports exports/How-to-Loop-Your-Transformer.pptx"
+    "pdf": "npm run pptx && node scripts/export-pdf.mjs",
+    "notes": "node scripts/write-notes.mjs",
+    "exports": "npm run build && npm run pdf && npm run notes",
+    "test:browser": "node tests/browser.mjs"
   },
   "dependencies": {
-    "gsap": "^3.14.2",
-    "lucide-react": "^0.468.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "three": "^0.172.0",
-    "@react-three/fiber": "^9.1.2",
-    "@react-three/drei": "^10.0.4"
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "lucide-react": "0.468.0"
   },
   "devDependencies": {
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "@vitejs/plugin-react": "^4.3.4",
-    "pptxgenjs": "^3.12.0",
-    "typescript": "~5.7.2",
-    "vite": "^6.0.5",
-    "@types/three": "^0.172.0"
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "4.7.0",
+    "pptxgenjs": "4.0.1",
+    "typescript": "5.7.3",
+    "vite": "6.4.6",
+    "playwright-core": "^1.55.0",
+    "@resvg/resvg-js": "^2.6.2",
+    "jszip": "^3.10.1"
   }
 }

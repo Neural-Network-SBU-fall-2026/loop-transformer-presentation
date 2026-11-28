@@ -1,1 +1,9 @@
-import{defineConfig}from"vite";import react from"@vitejs/plugin-react";export default defineConfig({base:"/loop-transformer-presentation/",plugins:[react()]});
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+export default defineConfig({
+  base: "./",
+  publicDir: false,
+  plugins: [react()],
+  build: { target: "es2022" },
+});

@@ -1,11 +1,21 @@
+"""Build a caption-indexed research archive in a new directory."""
+import argparse
+import hashlib
+import json
+import re
 from pathlib import Path
-import fitz, json, re, sys, shutil
+import fitz
 
-pdf = Path(sys.argv[1])
-out = Path("public/assets/paper-original")
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("pdf", type=Path)
+parser.add_argument("output", type=Path, help="new or empty research directory")
+args = parser.parse_args()
+pdf, out = args.pdf, args.output
+if hashlib.sha256(pdf.read_bytes()).hexdigest() != "1aa2d66e4cc9908653103d5a474fcdf9c3487755386c38e9f847450ddc9c8c9d":
+    parser.error("Expected arXiv:2610.40325v1")
+if out.exists() and (not out.is_dir() or any(out.iterdir())):
+    parser.error("Choose a new or empty output directory")
 figdir, tabdir = out / "figures", out / "tables"
-if figdir.exists(): shutil.rmtree(figdir)
-if tabdir.exists(): shutil.rmtree(tabdir)
 figdir.mkdir(parents=True, exist_ok=True)
 tabdir.mkdir(parents=True, exist_ok=True)
 doc = fitz.open(pdf)
@@ -44,7 +54,7 @@ for page_index, page in enumerate(doc):
         target = target_dir / stem
         pix.save(target)
         manifest.append({"kind": cap["kind"], "number": cap["number"],
-                         "page": page_index + 1, "file": str(target),
+                         "page": page_index + 1, "file": target.relative_to(out).as_posix(),
                          "caption": cap["caption"], "source_pdf": "arXiv:2610.40325v1",
                          "crop": [clip.x0, clip.y0, clip.x1, clip.y1]})
 

@@ -1,28 +1,350 @@
-import{useEffect,useRef,useState}from"react";
-import type{CSSProperties}from"react";
-import gsap from"gsap";
-import{ArrowLeft,ArrowRight,Maximize2,Play,Pause,RotateCcw,ChevronLeft,ChevronRight,Mail}from"lucide-react";
-import{Canvas,useFrame}from"@react-three/fiber";
-import{OrbitControls,Grid}from"@react-three/drei";
-import type{Group}from"three";
-import{slides}from"./slides";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  List,
+  Maximize,
+  Minimize,
+  Pause,
+  Play,
+  RotateCcw,
+  X,
+  ZoomIn,
+} from "lucide-react";
+import { SlideView } from "./SlideView.tsx";
+import { slides, identity, discussion, finalStep } from "./deck/slides.ts";
+import {
+  advance,
+  autoplayDelay,
+  canPlay,
+  clock,
+  fromHash,
+  hashFor,
+  position,
+  start,
+  type Position,
+} from "./deck/navigation.ts";
+import references from "../research/references.json" with { type: "json" };
 
-function AnimatedBlockStack({count,loop}:{count:number,loop:boolean}){const group=useRef<Group>(null);useFrame((_,delta)=>{if(group.current)group.current.rotation.y+=delta*.16});return <group ref={group}>{Array.from({length:count},(_,i)=><mesh key={i} position={[0,(i-count/2)*.24,0]} castShadow receiveShadow><boxGeometry args={[2.5,.16,.9]}/><meshStandardMaterial color={loop?(i%4===0?"#f2d34f":"#315f9d"):"#9bb4ca"} metalness={.12} roughness={.48}/></mesh>)}</group>}
-function Stack3D({count=8,loop=false}:{count?:number,loop?:boolean}){return <div className="stack3d-wrap webgl-stack"><Canvas camera={{position:[4,3.2,5],fov:42}} shadows><ambientLight intensity={.85}/><directionalLight position={[4,7,5]} intensity={1.7} castShadow/><pointLight position={[-4,2,-3]} intensity={.55} color="#f2d34f"/><Grid position={[0,-count*.13-.2,0]} args={[8,8]} cellColor="#c8d6e2" sectionColor="#7893ad" fadeDistance={14}/><AnimatedBlockStack count={count} loop={loop}/><OrbitControls enablePan={false} minDistance={4} maxDistance={9} maxPolarAngle={Math.PI/1.8}/></Canvas>{loop&&<div className="loop-orbit"><span>↻</span><b>REPEAT × 4</b></div>}</div>}
-function Scaling({kind}:{kind:string}){return <div className="scale-scene"><div className="scale-y"><span>HIGH</span><span>MED</span><span>LOW</span></div><div className="scale-chart"><div className="scale-grid"/><div className="scale-line"/>{[["GPT","2018","8%"],["GPT-2","2019","24%"],["GPT-3","2020","42%"],["PaLM","2022","59%"],["GPT-4","2023","76%"],["FRONTIER","2026","92%"]].map(([n,y,x],i)=><div className="scale-point" style={{left:x,top:(88-i*13)+"%"} as CSSProperties} key={n}><i/><b>{n}</b><small>{y}</small></div>)}</div><div className="scale-foot">{kind==="scaling"?"QUALITATIVE MODEL-SCALE TIMELINE":"EMPIRICAL SCALING CONTEXT · NOT A UNIVERSAL LAW"}</div></div>}
-function Timeline({step}:{step:number}){const data=[["DENSE SCALING","Add independent layers and parameters","Capacity grows with stored weights."],["MoE","Route tokens to selected experts","Sparse activation reduces active compute."],["DISTILLATION","Train a student from a teacher","Transfer behaviour into a smaller model."],["QUANTIZATION / PRUNING","Use lower precision or remove weights","Reduce storage and often inference cost."],["RECURRENCE / SHARING","Reuse the same learned transformation","More computation without a new full weight set."]];return <div className="method-timeline"><div className="timeline-rail">{data.map((d,i)=><div key={d[0]} className={i===step?"selected":i<step?"visited":""}><i/>{i+1}</div>)}</div><div className="method-stage"><div className="method-visual">{step===0?<Stack3D count={5}/>:step===1?<div className="experts">{[1,2,3,4].map(x=><div key={x}>EXPERT {x}</div>)}</div>:step===2?<div className="teacher-student"><div>TEACHER</div><span>distill ↓</span><div>STUDENT</div></div>:step===3?<div className="quant-grid">{Array.from({length:36},(_,i)=><i key={i}/>)}</div>:<Stack3D count={5} loop/>}</div><h3>{data[step][0]}</h3><p>{data[step][1]}</p><small>{data[step][2]}</small></div></div>}
-function Hundred({step}:{step:number}){return <div className="hundred-scene"><div className="hundred-col"><label>CONVENTIONAL</label><div className="hundred-blocks">{Array.from({length:step===0?100:25},(_,i)=><i key={i} style={{"--i":i} as CSSProperties}/>)}</div><b>{step===0?"100 independent blocks":"25 shared blocks"}</b></div><div className="big-arrow">→</div><div className="hundred-col looped"><label>REUSED COMPUTATION</label><Stack3D count={5} loop/><div className="pass-counter">{step<2?"× 1 PASS":"× 4 PASSES"}</div><b>{step<2?"100 unique transformations":"100 block applications"}</b></div><div className="concept-label">CONCEPTUAL ILLUSTRATION · NOT A REPORTED EXPERIMENT</div></div>}
-function TransformerBlock({compact=false}:{compact?:boolean}){return <div className={"transformer-block "+(compact?"compact":"")}><div className="tb-input">HIDDEN STATE <b>H⁽ᵏ⁾</b></div><div className="tb-norm">RMSNorm</div><div className="tb-attn"><strong>Multi-Head Self-Attention</strong><small>Q = HWQ · K = HWK · V = HWV</small></div><div className="tb-residual">⊕ Residual connection</div><div className="tb-norm">RMSNorm</div><div className="tb-mlp"><strong>Feed-Forward Network</strong><small>W₂ σ(W₁x)</small></div><div className="tb-residual">⊕ Residual connection</div><div className="tb-output">UPDATED STATE <b>H⁽ᵏ⁺¹⁾</b></div></div>}
-function Inside({step}:{step:number}){return <div className="inside-scene"><div className="token-strip"><span>token₁</span><span>token₂</span><span className="focus">tokenₙ</span><span>tokenₙ₊₁</span></div><div className="inside-main"><div className="state-node">H⁽ᵏ⁾</div><div className="shared-frame"><div className="shared-label">SHARED TRANSFORMER BLOCK · θ</div><TransformerBlock/></div><div className="state-node">H⁽ᵏ⁺¹⁾</div></div><div className="inside-loop-note">{["Token embeddings initialize the hidden-state sequence.","Self-attention mixes information across token positions.","The MLP transforms each token representation.","The updated state is passed through the same shared block again."][step]}</div><div className="same-theta">WEIGHTS θ ARE REUSED · HIDDEN STATE IS UPDATED</div></div>}
-function Design({step}:{step:number}){const names=["FULL-STACK","PER-LAYER","MIDDLE-STACK","MIDDLE-LAYER","COMPARE ALL"];const configs=[{outer:false,caption:"The entire sequence of Transformer blocks repeats as one stack."},{outer:false,caption:"Each Transformer block is repeated locally before moving to the next block."},{outer:true,caption:"A middle group repeats together; the outer blocks execute once."},{outer:true,caption:"Only middle blocks repeat locally; outer blocks execute once."}];const item=(mode:number)=><div className={"design-network d"+mode}><div className="network-input">TOKEN EMBEDDINGS</div><div className="network-layers">{Array.from({length:6},(_,i)=><div className={"network-layer "+((mode===0||mode===1)||(mode===2&&i>=2&&i<=3)||(mode===3&&i>=2&&i<=3)?"repeated":"single")} key={i}><span>{mode===1||mode===3?"Block "+(i+1)+" × L":"Block "+(i+1)}</span><small>{(mode===0||mode===2)&&i>=2&&i<=3?"SHARED STACK":(mode===1||mode===3)&&i>=2&&i<=3?"LOCAL LOOP":(mode===0||mode===2)?"REPEAT":"θ"+(i+1)}</small></div>)}</div><div className="network-output">HIDDEN STATES →</div></div>;return <div className="design-scene"><div className="design-tabs">{names.map((n,i)=><span className={step===i?"active":""} key={n}>{n}</span>)}</div>{step===4?<div className="all-designs">{names.slice(0,4).map((n,i)=><div key={n}><b>{n}</b>{item(i)}</div>)}</div>:<div className="design-focus">{item(step)}<p>{configs[step].caption}</p></div>}<div className="design-legend"><span className="legend-repeat"/> Repeated computation <span className="legend-single"/> Executed once</div></div>}
-function Parallel({step}:{step:number}){return <div className={"parallel-scene mode-"+step}><div className="grid-label">TOKEN POSITION →</div><div className="token-grid">{Array.from({length:4},(_,r)=><div className="token-row" key={r}><b>LOOP {r+1}</b>{Array.from({length:5},(_,c)=><div className={"token-cell "+((step===0&&c===r)||(step>0&&c===r+1)?"lit":"")} key={c}>{"t"+(c+1)}</div>)}</div>)}</div><div className="dependency-caption">{["Same-token recurrence: every loop waits for the previous loop at token n.","Shifted recurrence: loop ℓ at token n consumes loop ℓ−1 at token n−1.","Prior-token states are already available, exposing parallel loop stages."][step]}</div></div>}
-function Gate({step}:{step:number}){return <div className="gate-scene"><div className="gate-inputs"><div className="embed">CURRENT TOKEN<br/><b>eₙ</b><small>RMS {step===0?"4.8":"1.0"}</small></div><div className="hidden">SHIFTED STATE<br/><b>hₙ₋₁</b><small>RMS {step===0?"0.7":"1.0"}</small></div></div><div className="gate-arrow">↓</div><div className="gate-process">{step===0?"DIRECT ADDITION":step===1?"SEPARATE RMS NORMALIZATION":"CONTROLLED GATE · g"}</div><div className="gate-output">bₙ = g ⊙ ēₙ + (1−g) ⊙ h̄ₙ₋₁</div></div>}
-function Scene({kind,step}:{kind:string,step:number}){switch(kind){case"scaling":case"scalinglaw":return <Scaling kind={kind}/>;case"timeline":return <Timeline step={step}/>;case"hundred25":return <Hundred step={step}/>;case"inside":return <Inside step={step}/>;case"loopdesign":return <Design step={step}/>;case"parallel":return <Parallel step={step}/>;case"gate":return <Gate step={step}/>;case"kv":return <div className="kv-3d"><div className="kv-global">GLOBAL KV CACHE <small>Full context · shared</small></div><div className="kv-branches"><div>LOCAL WINDOW<small>recent w tokens</small></div><b>G-SWA</b><div>GLOBAL ATTENTION<small>shared cache</small></div></div><div className="kv-output">GATED ATTENTION OUTPUT</div></div>;case"cost":return <div className="cost-3d">{["WEIGHT MEMORY","TRAINING FLOPs","SERVING LATENCY","ENERGY"].map(x=><div key={x}>{x}</div>)}</div>;case"question":return <div className="question-scene">DO WE NEED<br/><strong>NEW WEIGHTS</strong><br/>FOR EVERY COMPUTATIONAL STEP?</div>;case"lora":case"matrix":return <div className="lora-scene"><div className="shared-weight">W · SHARED BASE WEIGHT</div><div className="adapter-row">{[1,2,3,4].map(x=><div key={x}>B{x}A{x}</div>)}</div><div className="matrix-equation">ΔW⁽ˡ⁾ = Σ Mₗⱼ BⱼAⱼ</div></div>;case"sequential":return <div className="sequential-scene">{[1,2,3,4].map(x=><div key={x}>LOOP {x}<small>token n</small></div>)}</div>;case"experiment":return <div className="experiment-scene"><b>70M → 1B</b><span>10–160 TPP</span><span>~41M DCLM validation tokens</span><small>Dense decoder-only · trained from scratch</small></div>;default:return <div className="resource-frontier">{["PARAMETERS","TRAINING FLOPs","INFERENCE LATENCY","KV MEMORY"].map(x=><div key={x}>{x}</div>)}</div>}}
-function Cover(){return <div className="cover-scene"><div className="cover-university"><div className="sbu-logo-frame"><img src={import.meta.env.BASE_URL+"assets/brand/sbu-logo.svg"} alt="Shahid Beheshti University logo"/></div><div>SHAHID BEHESHTI UNIVERSITY<small>FACULTY OF MATHEMATICS, STATISTICS AND COMPUTER SCIENCE</small></div></div><div className="cover-kicker">NEURAL NETWORKS · ACADEMIC PRESENTATION</div><h1>How to Loop<br/><em>Your Transformer</em></h1><p>Loop Scaling · Specialization · Parallel Inference</p><div className="cover-rule"/><div className="cover-meta"><span>Presenter: Alireza Kamarzardi</span><span>Instructor: Saeed Reza Kheradpisheh</span><span>Fall 2026</span></div><small className="cover-note">Based on Ekbote et al. · arXiv:2610.40325v1 · Preprint</small></div>}
-function Thanks(){return <div className="thanks-scene"><div className="sbu-logo-frame"><img src={import.meta.env.BASE_URL+"assets/brand/sbu-logo.svg"} alt="Shahid Beheshti University logo"/></div><div className="thanks-kicker">NEURAL NETWORKS · SHAHID BEHESHTI UNIVERSITY</div><h1>Thank you.<br/><em>Questions?</em></h1><p>How should a model reuse computation?</p><div className="thanks-contact"><span><Mail size={15}/> a.kamarzardi@mail.sbu.ac.ir</span><span>arXiv:2610.40325v1</span></div><small>University logo: Sbu-logo.svg · CC BY-SA 4.0 · © سیدمحمد شبیری</small></div>}
-export default function App(){const[index,setIndex]=useState(-1),[step,setStep]=useState(0),[playing,setPlaying]=useState(false);const panel=useRef<HTMLDivElement>(null);const slide=index>=0&&index<slides.length?slides[index]:null;const steps=slide?.steps||((slide?.kind==="timeline")?["Dense scaling","MoE","Distillation","Quantization / pruning","Recurrence"].map(label=>({label,caption:label+" — mechanism and trade-off"})):slide?.kind==="hundred25"?["100 independent","Compress to 25","Repeat × 4"].map(label=>({label,caption:label+" — conceptual illustration"})):slide?.kind==="inside"?["Input","Attention","MLP","Repeat"].map(label=>({label,caption:label+" — trace the hidden-state update"})):null);const stepCount=steps?.length||1;
-const next=()=>{if(slide&&step<stepCount-1){setStep(s=>s+1);return}setIndex(i=>Math.min(slides.length,i+1));setStep(0)};const prev=()=>{if(slide&&step>0){setStep(s=>s-1);return}setIndex(i=>Math.max(-1,i-1));setStep(0)};
-useEffect(()=>{if(panel.current){const ctx=gsap.context(()=>{gsap.fromTo(".scene-copy > *",{y:18,opacity:0},{y:0,opacity:1,stagger:.07,duration:.55,ease:"power3.out"});gsap.fromTo(".scene-visual > *",{y:12,opacity:0},{y:0,opacity:1,stagger:.04,duration:.6,ease:"power2.out"})},panel);return()=>ctx.revert()}},[index,step]);
-useEffect(()=>{const key=(e:KeyboardEvent)=>{if(["ArrowRight"," ","PageDown"].includes(e.key)){e.preventDefault();next()}if(["ArrowLeft","PageUp"].includes(e.key)){e.preventDefault();prev()}if(e.key==="Home"){setIndex(-1);setStep(0)}if(e.key==="End"){setIndex(slides.length);setStep(0)}if(e.key.toLowerCase()==="f")document.documentElement.requestFullscreen?.()};window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key)});
-useEffect(()=>{if(!playing)return;const id=window.setInterval(next,10000);return()=>clearInterval(id)},[playing,index,step]);
-return <main className="app editorial-app"><header><div className="brand"><span className="brandmark">↻</span><span>NEURAL SYSTEMS<small>SCIENTIFIC PRESENTATION</small></span></div><div className="topmeta">SBU · FALL 2026 <i/> {String(index+2).padStart(2,"0")} / {slides.length+2}</div></header><section className="stagewrap"><div className="slide editorial-slide" ref={panel}>{index===-1?<Cover/>:index===slides.length?<Thanks/>:<><div className="scene-copy"><div className="eyebrow"><span/>{slide!.eyebrow}</div><h1>{slide!.title}</h1><p className="subtitle">{slide!.subtitle}</p><ul>{slide!.points.map(p=><li key={p}>{p}</li>)}</ul><div className="citation">{slide!.citation}</div><div className="speaker">PRESENTER NOTE · {slide!.note}</div></div><div className="scene-visual"><Scene kind={slide!.kind} step={step}/><div className="visualfoot">HOW TO LOOP YOUR TRANSFORMER <span>{String(index+2).padStart(2,"0")} / {slides.length+2}</span></div></div>{steps&&<div className="stepbar"><div className="step-caption"><b>{steps[step].label}</b><span>{steps[step].caption}</span></div><div className="step-controls"><button onClick={()=>setStep(s=>Math.max(0,s-1))} disabled={step===0}><ChevronLeft size={16}/></button>{steps.map((x,i)=><button key={x.label} className={i===step?"active":""} onClick={()=>setStep(i)} aria-label={x.label}>{i+1}</button>)}<button onClick={()=>setStep(s=>Math.min(stepCount-1,s+1))} disabled={step===stepCount-1}><ChevronRight size={16}/></button></div></div>}</>}</div></section><footer><div className="progress"><div style={{width:(index+2)/(slides.length+2)*100+"%"}}/></div><div className="controls"><span className="counter">{String(index+2).padStart(2,"0")} / {String(slides.length+2).padStart(2,"0")}</span><div className="buttons"><button onClick={()=>{setIndex(-1);setStep(0)}} title="Restart"><RotateCcw size={16}/></button><button onClick={()=>setPlaying(!playing)} title="Autoplay">{playing?<Pause size={16}/>:<Play size={16}/>}</button><button onClick={prev}><ArrowLeft size={17}/></button><button className="next" onClick={next}><ArrowRight size={17}/></button><button onClick={()=>document.documentElement.requestFullscreen?.()}><Maximize2 size={16}/></button></div><span className="keys">← → STEP / SLIDE · F FULLSCREEN</span></div></footer></main>}
+type Panel = "index" | "notes" | null;
+export default function App() {
+  const [p, setP] = useState(() => fromHash(location.hash));
+  const [playing, setPlaying] = useState(false),
+    [panel, setPanel] = useState<Panel>(null);
+  const [full, setFull] = useState(false),
+    [zoom, setZoom] = useState(false),
+    [status, setStatus] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null),
+    gesture = useRef<{ x: number; y: number } | null>(null);
+  const slide = slides[p.index];
+  const requested = useRef(p),
+    transition = useRef<ViewTransition | null>(null);
+  const go = useCallback((next: Position) => {
+    const previous = requested.current;
+    requested.current = next;
+    transition.current?.skipTransition();
+    const pair = [slides[previous.index].id, slides[next.index].id];
+    // The attention and MLP labels travel from the residual path to the execution trace.
+    if (
+      pair.includes("block") &&
+      pair.includes("components") &&
+      document.startViewTransition &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      const active = document.startViewTransition(() => {
+        if (requested.current === next) flushSync(() => setP(next));
+      });
+      transition.current = active;
+      void active.finished.finally(() => {
+        if (transition.current === active) transition.current = null;
+      });
+    } else setP(next);
+  }, []);
+  const move = useCallback(
+    (dir: 1 | -1) => {
+      setPlaying(false);
+      go(advance(requested.current, dir));
+    },
+    [go],
+  );
+  const jump = useCallback(
+    (i: number, s = 0) => {
+      setPlaying(false);
+      setPanel(null);
+      go(position(i, s));
+    },
+    [go],
+  );
+  const show = useCallback((next: Panel) => {
+    setPlaying(false);
+    setPanel(next);
+  }, []);
+  const fullscreen = useCallback(async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      setStatus("Fullscreen is unavailable in this window.");
+    }
+  }, []);
+  useEffect(() => {
+    const read = () => {
+      setPlaying(false);
+      go(fromHash(location.hash));
+    };
+    const resized = () => setFull(Boolean(document.fullscreenElement));
+    const visibility = () => {
+      if (document.hidden) setPlaying(false);
+    };
+    window.addEventListener("hashchange", read);
+    document.addEventListener("fullscreenchange", resized);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      window.removeEventListener("hashchange", read);
+      document.removeEventListener("fullscreenchange", resized);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [go]);
+  useEffect(() => {
+    const hash = hashFor(p);
+    if (location.hash !== hash) history.replaceState(null, "", hash);
+    document.title = slide.title + " · " + identity.course;
+    if (!canPlay(p)) setPlaying(false);
+    if (!playing || !canPlay(p)) return;
+    const timer = window.setTimeout(
+      () => go(advance(requested.current, 1)),
+      autoplayDelay(p),
+    );
+    return () => clearTimeout(timer);
+  }, [p, playing, slide.title, go]);
+  useEffect(() => {
+    if (panel && !dialog.current?.open) dialog.current?.showModal();
+    if (!panel && dialog.current?.open) dialog.current.close();
+  }, [panel]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (panel || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented)
+        return;
+      if (
+        e.key === " " &&
+        (e.target as Element)?.closest("button,a,input,select")
+      )
+        return;
+      if (["ArrowRight", "PageDown", " "].includes(e.key)) {
+        e.preventDefault();
+        move(1);
+      }
+      if (["ArrowLeft", "PageUp"].includes(e.key)) {
+        e.preventDefault();
+        move(-1);
+      }
+      if (e.key === "Home") {
+        e.preventDefault();
+        jump(0);
+      }
+      if (e.key === "End") {
+        e.preventDefault();
+        jump(discussion);
+      }
+      if (e.key.toLowerCase() === "f") void fullscreen();
+      if (e.key.toLowerCase() === "p" && canPlay(p)) setPlaying((v) => !v);
+      if (e.key.toLowerCase() === "n") show("notes");
+      if (e.key.toLowerCase() === "i") show("index");
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [p, panel, move, jump, show, fullscreen]);
+  return (
+    <main className="studio">
+      <div
+        className={"viewport" + (zoom ? " zoomed" : "")}
+        onTouchStart={(e) => {
+          if (
+            !zoom &&
+            e.touches.length === 1 &&
+            !(e.target as Element).closest("canvas,a")
+          )
+            gesture.current = {
+              x: e.touches[0].clientX,
+              y: e.touches[0].clientY,
+            };
+        }}
+        onTouchEnd={(e) => {
+          const g = gesture.current;
+          gesture.current = null;
+          if (!g) return;
+          const t = e.changedTouches[0],
+            dx = t.clientX - g.x;
+          if (Math.abs(dx) > 55 && Math.abs(t.clientY - g.y) < Math.abs(dx) / 2)
+            move(dx < 0 ? 1 : -1);
+        }}
+        onTouchCancel={() => {
+          gesture.current = null;
+        }}
+      >
+        <div className="sheet" key={slide.id}>
+          <SlideView index={p.index} step={p.step} />
+        </div>
+      </div>
+      <section className="reader" aria-label="Reading view">
+        <button onClick={() => setZoom((v) => !v)} aria-pressed={zoom}>
+          <ZoomIn size={16} />
+          {zoom ? "Fit slide" : "Enlarge slide"}
+        </button>
+        <h1>{slide.title}</h1>
+        <p>{slide.lead}</p>
+        <p>{slide.steps[p.step]?.[1]}</p>
+      </section>
+      <nav className="toolbar" aria-label="Presentation controls">
+        <div className="nav-group">
+          <button onClick={() => show("index")} title="Slide index (I)">
+            <List />
+            <span>Slides</span>
+          </button>
+          <button onClick={() => show("notes")} title="Speaker notes (N)">
+            <BookOpen />
+            <span>Notes</span>
+          </button>
+        </div>
+        <div className="step-list" aria-label="Scene steps">
+          {slide.steps.map(([label], i) => (
+            <button
+              key={label}
+              aria-pressed={p.step === i}
+              onClick={() => jump(p.index, i)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="nav-group transport">
+          <button
+            aria-label="Restart presentation"
+            title="Restart (Home)"
+            onClick={() => jump(start.index)}
+          >
+            <RotateCcw />
+          </button>
+          <button
+            aria-label={playing ? "Pause autoplay" : "Start autoplay"}
+            title="Timed autoplay (P)"
+            aria-pressed={playing}
+            onClick={() => setPlaying((v) => !v)}
+            disabled={!canPlay(p)}
+          >
+            {playing ? <Pause /> : <Play />}
+          </button>
+          <button
+            aria-label={full ? "Exit fullscreen" : "Enter fullscreen"}
+            title="Fullscreen (F)"
+            onClick={() => void fullscreen()}
+          >
+            {full ? <Minimize /> : <Maximize />}
+          </button>
+          <button
+            aria-label="Previous step or slide"
+            onClick={() => move(-1)}
+            disabled={p.index === 0 && !p.step}
+          >
+            <ArrowLeft />
+          </button>
+          <button
+            className="next"
+            aria-label="Next step or slide"
+            onClick={() => move(1)}
+            disabled={
+              p.index === slides.length - 1 && p.step === finalStep(slide)
+            }
+          >
+            <ArrowRight />
+          </button>
+        </div>
+      </nav>
+      <div className="sr-only" aria-live="polite">
+        {status ||
+          `Slide ${p.index + 1} of ${slides.length}. ${slide.title}. ${slide.steps[p.step]?.[0] ?? ""}`}
+      </div>
+      {status && (
+        <button className="notice" onClick={() => setStatus("")}>
+          {status}
+        </button>
+      )}
+      <dialog
+        ref={dialog}
+        onCancel={() => setPanel(null)}
+        onClose={() => setPanel(null)}
+        aria-labelledby="panel-title"
+      >
+        <div className="dialog-head">
+          <h2 id="panel-title">
+            {panel === "index" ? "Slide index" : "Speaker notes"}
+          </h2>
+          <button aria-label="Close panel" onClick={() => show(null)}>
+            <X />
+          </button>
+        </div>
+        {panel === "index" ? (
+          <ol className="index">
+            {slides.map((s, i) => (
+              <li key={s.id}>
+                <button
+                  aria-current={i === p.index ? "page" : undefined}
+                  onClick={() => jump(i)}
+                >
+                  <small>{String(i + 1).padStart(2, "0")}</small>
+                  {s.title}
+                  <small>
+                    {s.seconds
+                      ? clock(s.seconds)
+                      : s.section.startsWith("References")
+                        ? "Source"
+                        : "Backup"}
+                  </small>
+                </button>
+              </li>
+            ))}
+          </ol>
+        ) : panel === "notes" ? (
+          <article className="notes">
+            <p className="eyebrow">
+              {slide.section}
+              {slide.seconds ? "  /  " + clock(slide.seconds) : ""}
+            </p>
+            <h3>{slide.title}</h3>
+            <p>{slide.notes}</p>
+            <aside>{slide.cue}</aside>
+            <p>{slide.source}</p>
+            {slide.refs.map((id) => {
+              const r = references.find((ref) => ref.id === id)!;
+              return (
+                <a
+                  key={id}
+                  href={"https://arxiv.org/abs/" + r.arxiv}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {r.title}
+                </a>
+              );
+            })}
+            {(slide.id === "cover" || slide.id === "questions") && (
+              <p>
+                SBU logo by Seyed Mohammad Shabiri.{" "}
+                <a href="https://commons.wikimedia.org/wiki/File:Sbu-logo.svg">
+                  Source
+                </a>{" "}
+                ·{" "}
+                <a href="https://creativecommons.org/licenses/by-sa/4.0/">
+                  CC BY-SA 4.0
+                </a>
+                .
+              </p>
+            )}
+          </article>
+        ) : null}
+      </dialog>
+    </main>
+  );
+}

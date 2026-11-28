@@ -1,0 +1,8 @@
+# Production audit and decisions
+
+The handoff is the acceptance contract. At base commit `5947df8`, the React prototype and PowerPoint generator maintained different slide text and artwork. Some results scenes fell through to generic labels. The model timeline implied measured values, the gate scene assigned unsourced RMS magnitudes, and the cover named an unverified faculty. The handoff and archive policy supersede earlier instructions to project original figures. The old validation job re-downloaded the paper and could commit on every push. The last deployment reached the Pages deployment step and failed there (run 46016696505).
+
+- Use a shared, typed storyboard and vector drawing model. Each renderer consumes the same scene coordinates, citations, typography, and final reveal. Editable Office shapes allow the same figures to survive projection and handout export.
+- Use a small depth-tested WebGL renderer for the stored-versus-executed stack. Its vector projection doubles as the accessible static fallback. The rest of the talk benefits from precise diagrams and plots. This removes the need for three overlapping animation/scene libraries.
+- Use exact printed quantities when available. Two outcome charts use calibrated vector coordinates from the versioned PDF. Preserve source locations, rounding, the calibration procedure and its uncertainty with the data.
+- Keep research crops outside the web root. Routine validation is read-only and offline after dependency installation. Produce the PDF by rendering the editable deck and keep a standalone web file for offline presenting.

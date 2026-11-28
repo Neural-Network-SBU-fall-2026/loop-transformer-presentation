@@ -1,0 +1,62 @@
+[
+  {
+    "model": "70M",
+    "blocks": 4,
+    "width": 512,
+    "mlp": 1536,
+    "q": 4,
+    "kv": 1,
+    "budget": 77.726,
+    "total": 143.397
+  },
+  {
+    "model": "100M",
+    "blocks": 6,
+    "width": 768,
+    "mlp": 2048,
+    "q": 6,
+    "kv": 1,
+    "budget": 135.07,
+    "total": 233.58
+  },
+  {
+    "model": "200M",
+    "blocks": 8,
+    "width": 1024,
+    "mlp": 2816,
+    "q": 8,
+    "kv": 1,
+    "budget": 219.415,
+    "total": 350.766
+  },
+  {
+    "model": "300M",
+    "blocks": 10,
+    "width": 1280,
+    "mlp": 3584,
+    "q": 10,
+    "kv": 1,
+    "budget": 337.838,
+    "total": 502.033
+  },
+  {
+    "model": "500M",
+    "blocks": 12,
+    "width": 1536,
+    "mlp": 4096,
+    "q": 12,
+    "kv": 2,
+    "budget": 489.554,
+    "total": 686.594
+  },
+  {
+    "model": "1B",
+    "blocks": 16,
+    "width": 2048,
+    "mlp": 5632,
+    "q": 16,
+    "kv": 2,
+    "budget": 967.311,
+    "total": 1230.047
+  }
+]

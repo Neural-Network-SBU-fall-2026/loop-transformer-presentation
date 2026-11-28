@@ -1,32 +1,13 @@
-# Asset provenance and extraction status
+# Asset provenance
 
-## Original paper assets
+| Asset | Origin and use |
+|---|---|
+| University logo | The supplied SBU SVG retains its original path geometry and is displayed on a navy panel on cover and Q&A. Web embeds the SVG. PowerPoint includes it with a PNG compatibility image. Attribution appears in the closing slide and the identity-slide notes. [Creator, source and CC BY-SA 4.0 license](../public/assets/brand/ATTRIBUTION.md) |
+| Diagrams and stack | The architecture diagrams, execution traces, cache grids and 3D slabs were drawn for this seminar. Their scientific sources are listed on their slides. The motion clip is rendered from the same model coordinates as the web stack. [Drawing sources](../src/art) · [Motion generator](../scripts/stack-motion.mjs) |
+| Data graphics | Scaling counts come from Hoffmann et al. Table 1 and §4. Physical configurations come from Ekbote et al. Table 1. Loop outcomes use calibrated vector paths from Figs. 3 and 8. [Measurement record](../research/SCIENTIFIC_CLAIMS.md) |
+| Original research archive | 133 figure entries and one table entry in the caption manifest, plus an independently stored copy of the original Figure 2. The filenames and PDF coordinates locate the source evidence. The caption filter omitted figures 82 and 115. [Archive manifest](../research/paper-original/manifest.json) · [Source PDF](https://arxiv.org/pdf/2610.40325v1) |
+| Earlier redraws | Five teaching illustrations from the prototype remain in the research archive for comparison. [Prototype figures](../research/prototype-figures) |
 
-Primary source: Ekbote et al., arXiv:2610.40325v1.
-- HTML: https://arxiv.org/html/2610.40325v1
-- PDF: https://arxiv.org/pdf/2610.40325
+The public build imports the university mark explicitly. Its diagram and chart renderers create all projected scientific visuals from geometry and values. Vite excludes the public directory from automatic copying. The crop archive, earlier drawings and original figures stay outside the published web bundle, PowerPoint and PDF.
 
-The official Figure 2 is imported by the GitHub Actions workflow from the arXiv HTML asset:
-- \`public/assets/paper-original/figure-02-looping-designs.png\`
-
-This is an original figure image, not a redraw. It is used on the looping-design slide.
-
-**Full extraction is not yet complete.** The paper has additional original empirical plots and diagrams (Figures 1, 3–8 and appendix figures). The automated runner previously received HTTP 404 from the arXiv HTML/source archive endpoints. The extraction workflow currently imports the directly accessible Figure 2 asset only. We do not claim that every original figure has been extracted.
-
-To complete full-resolution extraction of every figure, upload the PDF or source archive. Then extract each figure/table with its original caption, page, and figure number, and add a manifest. This is necessary to avoid inventing figure URLs or presenting reconstructions as original assets.
-
-## Reconstructed teaching diagrams
-
-These are original vector reconstructions authored for this presentation. They are **not** the paper's original figures:
-
-- \`public/assets/figures/01-looping-design-space.svg\` — method reconstruction based on Figure 2.
-- \`public/assets/figures/02-loop-matrix.svg\` — shared base weights and low-rank adapter mixing, based on Figures 4–5.
-- \`public/assets/figures/03-plt-dependency-grid.svg\` — sequential versus shifted cross-token dependency, based on Figure 6.
-- \`public/assets/figures/04-kv-cache-gswa.svg\` — shared global cache, local window, and G-SWA, based on Appendix B.3.
-- \`public/assets/figures/05-normalized-gated-interface.svg\` — separate RMS normalization and controlled mixing, based on Figure 7 and Appendix G.
-
-These are teaching diagrams, not experimental plots. No measured curve or numeric data is fabricated in them.
-
-## Empirical plots
-
-Figures 1, 3, 5, 7, 8 and appendix plots must be embedded from the original paper or faithfully digitized from the PDF. Until the source PDF is available as a local artifact, those empirical plots remain source-referenced placeholders in the web presentation.
+To build a fresh evidence archive, run `python research/extract_crops.py /path/to/paper.pdf /path/to/new-directory`. The tool requires the pinned v1 PDF, writes relative paths, and preserves existing archives. The regular validation and delivery workflow uses the reviewed data already in the repository.

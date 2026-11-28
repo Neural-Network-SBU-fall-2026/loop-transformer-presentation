@@ -1,50 +1,210 @@
+import { stackMotion } from "./stack-motion.mjs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import pptxgen from "pptxgenjs";
-import {mkdir} from "node:fs/promises";
-const pptx=new pptxgen();pptx.layout="LAYOUT_WIDE";pptx.author="Shahid Beheshti University · Neural Networks";pptx.subject="How to Loop Your Transformer";pptx.title="How to Loop Your Transformer";pptx.theme={headFontFace:"Georgia",bodyFontFace:"Aptos",lang:"en-US"};
-const C={bg:"EEF3F6",ink:"101A2B",navy:"173D79",blue:"315F9D",muted:"627286",grid:"D9E3EA",yellow:"F2D34F",white:"F8FBFC",pale:"DCE8F1",line:"B8C8D4"};
-const slides=[
-["ACT I · SCALING ERA","Want a smarter model? The default answer was: make it bigger.",["More parameters","More data","More compute"],"scale"],
-["ACT I · SCALING LAWS","Scaling works — but the budget has three dimensions.",["Model size","Training tokens","Compute-optimal allocation"],"triangle"],
-["ACT I · THE SCALING WALL","The bottleneck is no longer just model quality.",["Weight memory","Training FLOPs and energy","Autoregressive serving latency"],"cost"],
-["ACT II · EFFICIENCY TIMELINE","Researchers changed where the cost is paid.",["MoE · sparse activation","Distillation · transfer behaviour","Quantization / pruning · compression","Recurrence · reuse transformations"],"timeline"],
-["ACT II · THE QUESTION","Do we need new weights for every computational step?",["A new layer usually brings new parameters","A repeated block reuses learned weights","The hidden representation still changes"],"question"],
-["ACT III · THE REVEAL","100 layers — or 25 layers run four times?",["100 independent blocks","25 shared blocks × 4 passes","100 block applications"],"hundred"],
-["ACT III · INSIDE THE LOOP","Same weights. A new hidden state on every pass.",["H(0) = Embedding(X)","H(k+1) = Tθ(H(k))","Y = LMHead(H(L))"],"inside"],
-["ACT IV · LOOP DESIGN SPACE","Where you put the loop changes the computation.",["Full-Stack","Per-Layer","Middle-Stack","Middle-Layer"],"design"],
-["ACT IV · LOOP SCALING","More loops help — until the returns diminish.",["DCLM BPB: lower is better","Gains depend on architecture and training budget","1B sweeps reach at most four loops"],"chart"],
-["ACT IV · SPECIALIZATION","Share the backbone. Let each loop adapt.",["Shared base matrix W","Loop-specific low-rank BA correction","Rank ≤ 8"],"lora"],
-["ACT IV · LOOP MATRIX","A loop can mix a pool of low-rank components.",["M ∈ R^(L×L)","Each loop combines low-rank components","Loop Softmax constrains each row"],"matrix"],
-["ACT V · INFERENCE BOTTLENECK","Weight sharing does not remove sequential latency.",["Same-token recurrence","Each loop waits for the previous loop","Autoregressive generation pays sequential work"],"sequential"],
-["ACT V · PARALLEL LOOP TRANSFORMER","Shift the connection across token positions.",["Ordinary: h(n,l−1) → h(n,l)","Shifted: h(n−1,l−1) → h(n,l)","Parallelism changes the information path"],"parallel"],
-["ACT V · THE HIDDEN FAILURE","Two vectors can enter the same sum — at different scales.",["Separate RMS normalization","Preserve current-token embedding","Control the mixture with a gate"],"gate"],
-["ACT V · CACHE MEMORY","Parallelism and cache compression solve different problems.",["Shared global KV cache","Loop-local sliding-window context","Gated global/local attention"],"kv"],
-["ACT VI · EXPERIMENTAL DESIGN","A controlled study across scale and training budget.",["70M to 1B parameters","10–160 tokens per parameter","DCLM validation: ~41M tokens"],"experiment"],
-["ACT VI · RESULTS & LIMITS","There is no universally best loop.",["Full-Stack: fixed parameter/data budgets","Middle-Stack: constrained training FLOPs","Efficiency estimates use fitted scaling laws"],"frontier"]
-];
-function bg(s){s.background={color:C.bg};for(let x=0;x<13;x++)s.addShape(pptx.ShapeType.line,{x:x,y:0,w:0,h:7.5,line:{color:C.grid,transparency:65,width:.35}});for(let y=0;y<8;y++)s.addShape(pptx.ShapeType.line,{x:0,y:y,w:13.333,h:0,line:{color:C.grid,transparency:65,width:.35}})}
-function text(s,t,o={}){s.addText(t,{fontFace:"Aptos",color:C.ink,margin:0,fit:"shrink",...o})}
-function rect(s,x,y,w,h,fill,stroke=C.line,r=.04){s.addShape(pptx.ShapeType.roundRect,{x,y,w,h,rectRadius:r,line:{color:stroke,width:1},fill:{color:fill}})}
-function block(s,x,y,w,h,label,fill=C.pale){rect(s,x,y,w,h,fill,C.blue,.03);text(s,label,{x:x+.08,y:y+.04,w:w-.16,h:h-.08,fontSize:10,bold:true,align:"center",valign:"mid",color:C.navy})}
-function arrow(s,x1,y1,x2,y2,color=C.blue){s.addShape(pptx.ShapeType.line,{x:x1,y:y1,w:x2-x1,h:y2-y1,line:{color,width:2,beginArrowType:"none",endArrowType:"triangle"}})}
-function visual(s,kind){
- const x=7.1,y=1.65,w=5.55,h=4.95;rect(s,x,y,w,h,C.white,C.line,.03);
- if(kind==="hundred"){text(s,"CONVENTIONAL",{x:x+.3,y:y+.3,w:2,h:.25,fontSize:9,bold:true,color:C.muted});for(let i=0;i<100;i++){let col=i%10,row=Math.floor(i/10);s.addShape(pptx.ShapeType.rect,{x:x+.35+col*.15,y:y+.85+row*.16,w:.11,h:.11,line:{color:"6E8EAA",width:.4},fill:{color:"B7C9D8"}})}arrow(s,x+2.35,y+2.1,x+2.9,y+2.1,C.navy);text(s,"25 × 4",{x:x+3,y:y+.5,w:2,h:.4,fontFace:"Georgia",fontSize:24,bold:true,color:C.navy,align:"center"});for(let i=0;i<25;i++){s.addShape(pptx.ShapeType.rect,{x:x+3.45+(i%5)*.24,y:y+1.25+Math.floor(i/5)*.22,w:.18,h:.15,line:{color:C.blue,width:.5},fill:{color:i%4===0?C.yellow:C.blue}})}text(s,"25 SHARED BLOCKS",{x:x+3,y:y+2.6,w:2.2,h:.25,fontSize:9,bold:true,align:"center",color:C.navy});text(s,"× 4 PASSES",{x:x+3,y:y+3.0,w:2.2,h:.3,fontSize:16,bold:true,align:"center",color:"987A18"});text(s,"CONCEPTUAL ILLUSTRATION",{x:x+.3,y:y+4.4,w:4.9,h:.2,fontSize:8,color:"987A18",align:"center"})}
- else if(kind==="timeline"){let labels=["DENSE","MoE","DISTILL","QUANTIZE","RECURRENCE"];s.addShape(pptx.ShapeType.line,{x:x+.45,y:y+2.35,w:4.6,h:0,line:{color:C.navy,width:2}});labels.forEach((a,i)=>{let xx=x+.4+i*1.15;s.addShape(pptx.ShapeType.ellipse,{x:xx,y:y+2.2,w:.3,h:.3,line:{color:C.navy,width:1},fill:{color:i===4?C.yellow:C.blue}});text(s,a,{x:xx-.3,y:y+2.75,w:.95,h:.25,fontSize:7,bold:true,align:"center",color:C.navy})});text(s,"MECHANISM → TRADE-OFF",{x:x+.6,y:y+3.5,w:4.5,h:.4,fontFace:"Georgia",fontSize:18,align:"center"})}
- else if(kind==="design"){["FULL-STACK","PER-LAYER","MIDDLE-STACK","MIDDLE-LAYER"].forEach((a,i)=>{let xx=x+.3+(i%2)*2.65,yy=y+.5+Math.floor(i/2)*2; text(s,a,{x:xx,y:yy,w:2.3,h:.25,fontSize:9,bold:true,color:C.navy,align:"center"});for(let j=0;j<5;j++)block(s,xx+.4,yy+.45+j*.24,1.5,.16,"BLOCK",i===Math.floor(j/2)?C.yellow:C.pale)})}
- else if(kind==="inside"){text(s,"H(k)",{x:x+2.15,y:y+.25,w:1.2,h:.3,fontFace:"Georgia",fontSize:19,align:"center"});["NORM","ATTENTION","RESIDUAL","MLP","RESIDUAL"].forEach((a,i)=>block(s,x+1.3,y+.8+i*.55,3,.36,a,i===1?C.pale:i===3?"FFF0B0":C.white));arrow(s,x+2.8,y+3.65,x+2.8,y+4.1);text(s,"H(k+1) · SAME θ",{x:x+1.4,y:y+4.25,w:2.8,h:.3,fontSize:12,bold:true,align:"center",color:C.navy})}
- else if(kind==="parallel"||kind==="sequential"){for(let r=0;r<4;r++){text(s,"LOOP "+(r+1),{x:x+.2,y:y+.65+r*.75,w:.8,h:.2,fontSize:8,color:C.muted});for(let c=0;c<5;c++)block(s,x+1.1+c*.8,y+.5+r*.75,.6,.42,"t"+(c+1),(kind==="parallel"&&c===r+1)?C.yellow:C.pale)}} 
- else if(kind==="gate"){block(s,x+.35,y+.8,1.8,.75,"CURRENT TOKEN", "FFF0B0");block(s,x+3.35,y+.8,1.8,.75,"SHIFTED STATE",C.pale);arrow(s,x+1.25,y+1.65,x+2.5,y+2.25);arrow(s,x+4.25,y+1.65,x+3.0,y+2.25);block(s,x+1.7,y+2.25,2.1,.65,"RMSNorm + GATE",C.white);arrow(s,x+2.75,y+2.95,x+2.75,y+3.55,C.navy);block(s,x+1.1,y+3.6,3.3,.55,"CONTROLLED MIXTURE",C.yellow)}
- else if(kind==="kv"){block(s,x+.8,y+.5,4,.65,"GLOBAL SHARED KV CACHE",C.pale);block(s,x+.45,y+2,1.7,.75,"LOCAL WINDOW","FFF0B0");block(s,x+3.35,y+2,1.7,.75,"GLOBAL ATTENTION",C.pale);block(s,x+1.75,y+3.5,2,.65,"G-SWA GATE",C.yellow);arrow(s,x+1.3,y+2.8,x+2.25,y+3.5);arrow(s,x+4.2,y+2.8,x+3.2,y+3.5)}
- else if(kind==="chart"||kind==="frontier"){s.addShape(pptx.ShapeType.line,{x:x+.6,y:y+4.1,w:4.3,h:0,line:{color:C.ink,width:1}});s.addShape(pptx.ShapeType.line,{x:x+.6,y:y+.5,w:0,h:3.6,line:{color:C.ink,width:1}});[["VANILLA",2.8],["FULL",2.0],["MIDDLE",2.3],["PLT",1.8]].forEach(([a,v],i)=>{let xx=x+1+i*1;rect(s,xx,y+4.1-(v),.48,v,i===1?C.yellow:C.blue,C.blue,.01);text(s,a,{x:xx-.2,y:y+4.2,w:.9,h:.2,fontSize:7,align:"center"})});text(s,"SCHEMATIC — SOURCE-DATA CHART REQUIRED",{x:x+.4,y:y+4.55,w:4.8,h:.18,fontSize:7,color:"987A18",align:"center"})}
- else if(kind==="lora"||kind==="matrix"){block(s,x+.8,y+.55,4,.7,"W · SHARED BASE WEIGHT",C.pale);[0,1,2,3].forEach(i=>block(s,x+.45+i*1.18,y+2.1,.9,.65,"B"+(i+1)+"A"+(i+1),C.yellow));text(s,"ΔW(l) = Σ M(l,j) B(j)A(j)",{x:x+.5,y:y+3.5,w:4.6,h:.45,fontFace:"Georgia",fontSize:17,align:"center",color:C.navy})}
- else if(kind==="scale"){text(s,"MODEL SCALE",{x:x+.4,y:y+.3,w:2,h:.2,fontSize:9,bold:true,color:C.muted});for(let i=0;i<6;i++){let xx=x+.5+i*.78,yy=y+3.6-i*.5;s.addShape(pptx.ShapeType.ellipse,{x:xx,y:yy,w:.16,h:.16,line:{color:C.navy,width:1},fill:{color:C.blue}});if(i<5)arrow(s,xx+.16,yy+.08,xx+.72,yy+.5,C.blue)}text(s,"TIME →",{x:x+4,y:y+4.25,w:1,h:.2,fontSize:8,color:C.muted})}
- else if(kind==="triangle"){["PARAMETERS","DATA","COMPUTE"].forEach((a,i)=>{let pts=[[2.7,.65],[.65,3.6],[4.75,3.6]][i];rect(s,x+pts[0],y+pts[1],1.2,.6,i===1?"FFF0B0":C.pale,C.blue,.02);text(s,a,{x:x+pts[0],y:y+pts[1]+.18,w:1.2,h:.2,fontSize:8,align:"center",bold:true})})}
- else if(kind==="cost"){["WEIGHT MEMORY","TRAINING FLOPs","SERVING LATENCY","ENERGY"].forEach((a,i)=>block(s,x+.45+(i%2)*2.4,y+.7+Math.floor(i/2)*1.6,2,.85,a,i===3?"FFF0B0":C.pale))}
- else {text(s,"THE CENTRAL QUESTION",{x:x+.5,y:y+1.2,w:4.5,h:.3,fontSize:10,align:"center",color:C.muted});text(s,"Can depth be computed rather than stored?",{x:x+.5,y:y+2,w:4.5,h:1,fontFace:"Georgia",fontSize:23,bold:true,align:"center",color:C.navy})}
+import JSZip from "jszip";
+import { Resvg } from "@resvg/resvg-js";
+import { slides, identity } from "../src/deck/slides.ts";
+import { clock } from "../src/deck/navigation.ts";
+import { compose } from "../src/art/layout.ts";
+import { C, W } from "../src/art/drawing.ts";
+import { initialYaw, project, surfaces, viewScale } from "../src/art/stack.ts";
+import references from "../research/references.json" with { type: "json" };
+
+const deck = new pptxgen();
+deck.layout = "LAYOUT_WIDE";
+deck.author = identity.presenter;
+deck.subject = "Neural Networks · Shahid Beheshti University · Fall 2026";
+deck.title = slides[0].title;
+deck.company = identity.university;
+deck.lang = "en-US";
+const px = (n) => n / 96;
+const hex = (color) => color.slice(1);
+const logo = await readFile("public/assets/brand/sbu-logo.svg");
+const svgData = "image/svg+xml;base64," + logo.toString("base64");
+const fonts = {
+  serif: "Liberation Serif",
+  sans: "Liberation Sans",
+  mono: "Liberation Mono",
+};
+const fill = (value) =>
+  value === "none"
+    ? { color: "FFFFFF", transparency: 100 }
+    : { color: hex(value) };
+const line = (color, sw) =>
+  color === "none"
+    ? { color: "FFFFFF", transparency: 100 }
+    : { color: hex(color), width: sw * 0.75 };
+
+function path(slide, points, stroke, sw, paint, closed) {
+  const xs = points.map((p) => p[0]),
+    ys = points.map((p) => p[1]);
+  const x = Math.min(...xs),
+    y = Math.min(...ys);
+  const coords = points.map(([a, b]) => ({ x: px(a - x), y: px(b - y) }));
+  if (closed) coords.push({ close: true });
+  slide.addShape(deck.ShapeType.custGeom, {
+    x: px(x),
+    y: px(y),
+    w: px(Math.max(0.01, Math.max(...xs) - x)),
+    h: px(Math.max(0.01, Math.max(...ys) - y)),
+    points: coords,
+    fill: fill(paint),
+    line: line(stroke, sw),
+    objectName: closed ? "Diagram surface" : "Data path",
+  });
 }
-function baseSlide(s,n,label){bg(s);text(s,"NEURAL SYSTEMS  /  SHAHID BEHESHTI UNIVERSITY",{x:.55,y:.22,w:7,h:.2,fontFace:"Aptos Mono",fontSize:8,color:C.muted,charSpacing:1});text(s,label,{x:10.4,y:.22,w:2.35,h:.2,fontFace:"Aptos Mono",fontSize:8,color:C.muted,align:"right"});s.addShape(pptx.ShapeType.line,{x:.55,y:.52,w:12.2,h:0,line:{color:C.line,width:1}});text(s,String(n).padStart(2,"0")+" / 19",{x:11.5,y:7.12,w:1.2,h:.18,fontFace:"Aptos Mono",fontSize:8,color:C.muted,align:"right"})}
-function contentSlide(d,i){let s=pptx.addSlide();baseSlide(s,i+2,d[0]);text(s,d[1],{x:.72,y:.9,w:5.9,h:1.35,fontFace:"Georgia",fontSize:27,bold:true,color:C.ink,breakLine:false});d[2].forEach((b,j)=>text(s,"→  "+b,{x:.9,y:2.65+j*.48,w:5.7,h:.34,fontSize:13,color:"33465E"}));visual(s,d[3]);s.addShape(pptx.ShapeType.line,{x:.75,y:6.62,w:11.9,h:0,line:{color:C.line,width:.7}});text(s,d[4]||"Source: How to Loop Your Transformer, arXiv:2610.40325v1",{x:.78,y:6.72,w:9.8,h:.18,fontFace:"Aptos Mono",fontSize:7,color:C.muted});return s}
-let s=pptx.addSlide();bg(s);text(s,"SBU  /  SHAHID BEHESHTI UNIVERSITY",{x:.75,y:.55,w:5,h:.25,fontFace:"Aptos Mono",fontSize:9,color:C.navy,charSpacing:1.5});text(s,"NEURAL NETWORKS · ACADEMIC PRESENTATION",{x:.8,y:1.55,w:6,h:.3,fontFace:"Aptos Mono",fontSize:10,color:C.blue,charSpacing:1.3});text(s,"How to Loop",{x:.8,y:2.1,w:7,h:.8,fontFace:"Georgia",fontSize:43,bold:true,color:C.ink});text(s,"Your Transformer",{x:.8,y:2.88,w:7.5,h:.85,fontFace:"Georgia",fontSize:43,italic:true,color:C.navy});text(s,"Loop Scaling · Specialization · Parallel Inference",{x:.85,y:3.95,w:7,h:.35,fontSize:15,color:C.muted});s.addShape(pptx.ShapeType.ellipse,{x:9.0,y:1.5,w:2.6,h:2.6,line:{color:C.navy,width:1},fill:{color:C.navy}});s.addImage({path:"public/assets/brand/sbu-logo.svg",x:9.3,y:1.8,w:2.0,h:2.0});text(s,"Presenter: Alireza Kamarzardi    Instructor: Saeed Reza Kheradpisheh",{x:.85,y:5.65,w:8,h:.25,fontFace:"Aptos Mono",fontSize:10,color:C.muted});text(s,"Course: Neural Networks    ·    Fall 2026",{x:.85,y:6.05,w:8,h:.25,fontFace:"Aptos Mono",fontSize:10,color:C.muted});text(s,"arXiv:2610.40325v1 · Preprint",{x:.85,y:6.65,w:6,h:.2,fontFace:"Aptos Mono",fontSize:8,color:C.muted});
-slides.forEach((d,i)=>contentSlide(d,i));
-s=pptx.addSlide();bg(s);text(s,"DISCUSSION",{x:.85,y:1.0,w:3,h:.3,fontFace:"Aptos Mono",fontSize:10,color:C.blue,charSpacing:2});text(s,"Thank you.",{x:.85,y:2.0,w:8,h:.9,fontFace:"Georgia",fontSize:48,bold:true,color:C.ink});text(s,"Questions?",{x:.85,y:2.9,w:8,h:.9,fontFace:"Georgia",fontSize:46,italic:true,color:C.navy});text(s,"Presenter email: a.kamarzardi@mail.sbu.ac.ir",{x:.9,y:4.4,w:7,h:.3,fontFace:"Aptos Mono",fontSize:12,color:C.navy});text(s,"Shahid Beheshti University · Neural Networks",{x:.9,y:4.9,w:7,h:.25,fontFace:"Aptos Mono",fontSize:9,color:C.muted});text(s,"SBU logo: Seyed Mohammad Shabiri · CC BY-SA 4.0 · Wikimedia Commons",{x:.9,y:6.5,w:10,h:.2,fontFace:"Aptos Mono",fontSize:8,color:"987A18"});s.addShape(pptx.ShapeType.ellipse,{x:9.2,y:1.3,w:2.1,h:2.1,line:{color:C.navy,width:1},fill:{color:C.navy}});s.addImage({path:"public/assets/brand/sbu-logo.svg",x:9.45,y:1.55,w:1.6,h:1.6});
-await mkdir("exports",{recursive:true});await pptx.writeFile({fileName:"exports/How-to-Loop-Your-Transformer.pptx"});console.log("Generated 19-slide custom-vector PowerPoint; no raw paper figures embedded.");
+
+function render(slide, m) {
+  if (m.kind === "text") {
+    const centered = m.align === "middle",
+      right = m.align === "end";
+    const maxWidth = centered
+      ? 2 * Math.min(m.x, W - m.x)
+      : right
+        ? m.x
+        : W - m.x;
+    const width = Math.min(
+      maxWidth,
+      Math.max(m.size * 2, m.value.length * m.size * 0.72 + m.size),
+    );
+    const x = centered ? m.x - width / 2 : right ? m.x - width : m.x;
+    slide.addText(m.value, {
+      x: px(x),
+      y: px(m.y - m.size * 0.93),
+      w: px(width),
+      h: px(m.size * 1.22),
+      margin: 0,
+      fontFace: fonts[m.face ?? "sans"],
+      fontSize: m.size * 0.75,
+      color: hex(m.color ?? C.ink),
+      bold: m.bold,
+      italic: m.italic,
+      align: centered ? "center" : right ? "right" : "left",
+      valign: "mid",
+      wrap: false,
+      breakLine: false,
+      paraSpaceAfter: 0,
+      paraSpaceBefore: 0,
+      hyperlink: m.href ? { url: m.href } : undefined,
+      objectName: m.value,
+    });
+  } else if (m.kind === "path") {
+    path(slide, m.points, m.stroke, m.sw, m.fill, m.closed);
+  } else if (m.kind === "model") {
+    const faces = project(
+      surfaces(m.mode),
+      initialYaw,
+      viewScale(m.mode, m.w, m.h),
+      m.x + m.w / 2,
+      m.y + m.h / 2,
+    );
+    for (const s of faces) path(slide, s.points, "none", 0, s.color, true);
+  } else if (m.kind === "logo") {
+    slide.addImage({
+      data: svgData,
+      x: px(m.x),
+      y: px(m.y),
+      w: px(m.w),
+      h: px(m.h),
+      altText: "Shahid Beheshti University logo",
+    });
+  } else {
+    const circle = m.kind === "circle";
+    slide.addShape(circle ? deck.ShapeType.ellipse : deck.ShapeType.rect, {
+      x: px(circle ? m.x - m.r : m.x),
+      y: px(circle ? m.y - m.r : m.y),
+      w: px(circle ? 2 * m.r : m.w),
+      h: px(circle ? 2 * m.r : m.h),
+      line: line(m.stroke, m.sw),
+      fill: fill(m.fill),
+    });
+  }
+}
+
+for (const [index, info] of slides.entries()) {
+  const slide = deck.addSlide();
+  for (const mark of compose(index)) {
+    render(slide, mark);
+    if (info.id === "depth" && mark.kind === "model") {
+      const { video, poster } = await stackMotion(mark);
+      slide.addMedia({
+        type: "video",
+        extn: "mp4",
+        data: "video/mp4;base64," + video.toString("base64"),
+        cover: "image/png;base64," + poster.toString("base64"),
+        x: px(mark.x),
+        y: px(mark.y),
+        w: px(mark.w),
+        h: px(mark.h),
+        objectName: "Four physical stacks fold onto the same 25 weights",
+      });
+    }
+  }
+  const note = [
+    info.title,
+    info.seconds ? "Target " + clock(info.seconds) : "Discussion material",
+    info.notes,
+    "Presenter cue — " + info.cue,
+    ...info.steps.map(([label, caption]) => label + " — " + caption),
+    info.source,
+    ...info.refs.map(
+      (id) =>
+        "https://arxiv.org/abs/" + references.find((r) => r.id === id).arxiv,
+    ),
+  ];
+  if (["cover", "questions"].includes(info.id))
+    note.push(
+      "SBU logo © Seyed Mohammad Shabiri, CC BY-SA 4.0. https://commons.wikimedia.org/wiki/File:Sbu-logo.svg",
+    );
+  slide.addNotes(note.join("\n\n"));
+}
+
+const archive = await JSZip.loadAsync(
+  await deck.write({ outputType: "nodebuffer" }),
+);
+// PptxGenJS gives a movie its media relationship index as a shape ID. Reserve a
+// unique shape ID and connect the click-to-play timeline to that exact object.
+const filmSlide =
+  "ppt/slides/slide" + (slides.findIndex((s) => s.id === "depth") + 1) + ".xml";
+let xml = await archive.file(filmSlide).async("string");
+const movie = Array.from(
+  xml.matchAll(/<p:pic>[^]*?<\/p:pic>/g),
+  (m) => m[0],
+).find((s) => s.includes("<a:videoFile"));
+if (!movie || xml.includes("<p:timing>"))
+  throw new Error("Unexpected media structure in PowerPoint export");
+const movieId =
+  1 +
+  Math.max(
+    ...Array.from(xml.matchAll(/<p:cNvPr id="(\d+)"/g), (m) => Number(m[1])),
+  );
+const timing = `<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot">
+<p:childTnLst><p:video><p:cMediaNode vol="80000"><p:cTn id="2" fill="hold" display="0">
+<p:stCondLst><p:cond delay="indefinite"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="${movieId}"/></p:tgtEl>
+</p:cMediaNode></p:video></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>`;
+xml = xml.replace(
+  movie,
+  movie.replace(/<p:cNvPr id="\d+"/, '<p:cNvPr id="' + movieId + '"'),
+);
+archive.file(filmSlide, xml.replace("</p:sld>", timing + "</p:sld>"));
+// On Node PptxGenJS writes a placeholder for an SVG's compatibility bitmap.
+// Replace only the compatibility bitmaps on the two slides with the SBU mark.
+const png = new Resvg(logo, { fitTo: { mode: "width", value: 512 } })
+  .render()
+  .asPng();
+for (const [i, info] of slides.entries()) {
+  if (info.id === "cover" || info.id === "questions") {
+    for (const file of archive.file(
+      new RegExp("^ppt/media/image-" + (i + 1) + "-.*[.]png$"),
+    ))
+      archive.file(file.name, png);
+  }
+}
+await mkdir("exports", { recursive: true });
+await writeFile(
+  "exports/How-to-Loop-Your-Transformer.pptx",
+  await archive.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }),
+);
+console.log(
+  "Exported " + slides.length + " editable slides with speaker notes.",
+);
