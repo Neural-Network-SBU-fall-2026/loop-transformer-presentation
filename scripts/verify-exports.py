@@ -78,6 +78,10 @@ with ZipFile(BASE.with_suffix(".pptx")) as pptx, fitz.open(BASE.with_suffix(".pd
         if spec["id"] == "depth":
             check_movie(pptx, xml, video_name)
         assert abs(page.rect.width / page.rect.height - 16 / 9) < 0.001
+        for ref, *_ in page.annot_xrefs():
+            assert not re.search(r"/Subtype\s*/(Screen|RichMedia|Movie|Sound)\b", pdf.xref_object(ref)), (
+                f"Interactive media found on static PDF page {i}"
+            )
         rendered = normalized(page.get_text())
         assert "\ufffd" not in rendered, f"Replacement character on page {i}"
         lines = text_on_baselines(page)

@@ -19,7 +19,7 @@ On systems that manage Python packages centrally, run the Python commands inside
 | `npm run build` | TypeScript check, deployable relative-path site under `dist/`, and self-contained HTML under `exports/`. |
 | `npm run preview` | Local server for the production build. |
 | `npm run pptx` | Editable widescreen PowerPoint. FFmpeg renders the stack clip locally. The slide also contains editable model geometry behind its media object. |
-| `npm run pdf` | Fresh PowerPoint and a PDF rendered from it using a private Impress profile. |
+| `npm run pdf` | Fresh PowerPoint and a PDF rendered from a temporary copy using a private Impress profile. The model slide uses its underlying editable geometry for the static handout. |
 | `npm run notes` | Markdown speaker script, running order and full reference register. |
 | `npm run exports` | All three presentation formats and generated text documents. |
 
